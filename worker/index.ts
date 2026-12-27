@@ -306,7 +306,7 @@ export default {
       if (parts.length !== 2) return json({ error: "Invalid download path" }, 400);
       try {
         const response = await downloadPackage(env, decodeURIComponent(parts[0]), decodeURIComponent(parts[1]));
-        if (request.method === "HEAD") return new Response(null, response);
+        if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
         return response;
       } catch {
         return json({ error: "Unable to retrieve package" }, 500);
