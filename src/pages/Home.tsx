@@ -2,29 +2,9 @@ import AboutSection from "../components/AboutSection";
 import Footer from "../components/Footer";
 import NavBar from "../components/NavBar";
 import Hero from "../components/Hero";
-import PackageCard, { type PackageInfo } from "../components/PackageCard";
+import PackageCard from "../components/PackageCard";
 import PackageSearch from "../components/PackageSearch";
-
-const featuredPackages: PackageInfo[] = [
-  {
-    name: "nuvanta-ui",
-    description: "Reusable interface components for Nuvanta projects.",
-    version: "1.0.0",
-    tag: "UI",
-  },
-  {
-    name: "nuvanta-core",
-    description: "Core utilities for applications built with Nuvanta.",
-    version: "1.0.0",
-    tag: "Core",
-  },
-  {
-    name: "nuvanta-icons",
-    description: "A collection of icons for Nuvanta applications.",
-    version: "1.0.0",
-    tag: "Design",
-  },
-];
+import { packages } from "../data/packages";
 
 function Home() {
   return (
@@ -46,7 +26,7 @@ function Home() {
         </section>
 
         <section className="package-grid" aria-label="Featured packages">
-          {featuredPackages.map((pkg) => (
+          {packages.map((pkg) => (
             <PackageCard key={pkg.name} pkg={pkg} />
           ))}
         </section>
