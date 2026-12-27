@@ -11,7 +11,7 @@ type PackageCardProps = {
 
 function PackageCard({ pkg }: PackageCardProps) {
   return (
-    <article className="package-card">
+    <a className="package-card package-card-link" href={`/packages/${encodeURIComponent(pkg.name)}`}>
       <div className="card-top">
         <div className="package-icon">{pkg.name.slice(8, 9).toUpperCase()}</div>
         <span className="package-tag">{pkg.tag}</span>
@@ -22,7 +22,7 @@ function PackageCard({ pkg }: PackageCardProps) {
         <span>v{pkg.version}</span>
         <span className="package-link">View package <span>→</span></span>
       </div>
-    </article>
+    </a>
   );
 }
 
