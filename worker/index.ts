@@ -143,7 +143,7 @@ async function publishPackage(request: Request, env: Env, name: string, version:
   }
 
   const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (declaredLength > MAX_TARBALL_SIZE + 64 * 1024) {
+  if (declaredLength > MAX_TARBALL_SIZE + MAX_README_SIZE + 64 * 1024) {
     return json({ error: "Package upload exceeds the 1.5 MB limit" }, 413);
   }
 
