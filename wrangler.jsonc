@@ -15,5 +15,11 @@
       "database_name": "nuvanta-registry-db",
       "database_id": "4e63bb5d-f150-437e-b1b5-da539c786259"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PACKAGES",
+      "bucket_name": "nuvanta-packages"
+    }
   ]
 }
