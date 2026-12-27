@@ -1,7 +1,6 @@
 export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
-  PACKAGES: R2Bucket;
   REGISTRY_ADMIN_TOKEN: string;
 }
 
@@ -18,6 +17,7 @@ interface VersionRecord {
   version: string;
   readme: string | null;
   tarball_key: string | null;
+  tarball_blob?: number[] | null;
   integrity: string | null;
   size_bytes: number | null;
   published_at: string;
@@ -28,7 +28,9 @@ interface TokenRecord {
   revoked_at: string | null;
 }
 
-const MAX_TARBALL_SIZE = 15 * 1024 * 1024;
+const MAX_TARBALL_SIZE = 1_500_000;
+const MAX_README_SIZE = 100_000;
+const MAX_PACKAGE_ROW_SIZE = 1_750_000;
 const jsonHeaders = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -142,7 +144,7 @@ async function publishPackage(request: Request, env: Env, name: string, version:
 
   const declaredLength = Number(request.headers.get("content-length") ?? "0");
   if (declaredLength > MAX_TARBALL_SIZE + 64 * 1024) {
-    return json({ error: "Package upload exceeds the 15 MB limit" }, 413);
+    return json({ error: "Package upload exceeds the 1.5 MB limit" }, 413);
   }
 
   let form: FormData;
@@ -175,7 +177,7 @@ async function publishPackage(request: Request, env: Env, name: string, version:
     return json({ error: "The tarball must be a non-empty .tgz file" }, 400);
   }
   if (tarball.size > MAX_TARBALL_SIZE) {
-    return json({ error: "Package upload exceeds the 15 MB limit" }, 413);
+    return json({ error: "Package upload exceeds the 1.5 MB limit" }, 413);
   }
 
   const existing = await env.DB.prepare(
@@ -184,19 +186,19 @@ async function publishPackage(request: Request, env: Env, name: string, version:
   if (existing) return json({ error: "This package version has already been published" }, 409);
 
   const readmeField = form.get("readme");
-  const readme = typeof readmeField === "string" ? readmeField.slice(0, 200_000) : null;
+  const readme = typeof readmeField === "string" ? readmeField : null;
+  const readmeSize = readme === null ? 0 : new TextEncoder().encode(readme).byteLength;
+  if (readmeSize > MAX_README_SIZE) {
+    return json({ error: "README exceeds the 100 KB limit" }, 413);
+  }
+  if (tarball.size + readmeSize > MAX_PACKAGE_ROW_SIZE) {
+    return json({ error: "Package contents exceed the 1.75 MB database row limit" }, 413);
+  }
   const tarballBytes = await tarball.arrayBuffer();
   const digest = await crypto.subtle.digest("SHA-512", tarballBytes);
   let digestBinary = "";
   for (const byte of new Uint8Array(digest)) digestBinary += String.fromCharCode(byte);
   const integrity = `sha512-${btoa(digestBinary)}`;
-  const key = `${name}/${version}/package.tgz`;
-
-  await env.PACKAGES.put(key, tarballBytes, {
-    httpMetadata: { contentType: "application/gzip" },
-    customMetadata: { package: name, version, integrity },
-  });
-
   try {
     const pkg = await env.DB.prepare(
       "SELECT latest_version FROM packages WHERE name = ?",
@@ -211,11 +213,10 @@ async function publishPackage(request: Request, env: Env, name: string, version:
         "INSERT INTO packages (name, description, latest_version) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET description = excluded.description, latest_version = excluded.latest_version, updated_at = CURRENT_TIMESTAMP",
       ).bind(name, metadata.description.trim().slice(0, 500), latest),
       env.DB.prepare(
-        "INSERT INTO package_versions (package_name, version, readme, tarball_key, integrity, size_bytes) VALUES (?, ?, ?, ?, ?, ?)",
-      ).bind(name, version, readme, key, integrity, tarball.size),
+        "INSERT INTO package_versions (package_name, version, readme, tarball_key, integrity, size_bytes, tarball_blob) VALUES (?, ?, ?, NULL, ?, ?, ?)",
+      ).bind(name, version, readme, integrity, tarball.size, tarballBytes),
     ]);
   } catch {
-    await env.PACKAGES.delete(key);
     return json({ error: "Package metadata could not be saved. The upload was rolled back." }, 500);
   }
 
@@ -229,28 +230,26 @@ async function publishPackage(request: Request, env: Env, name: string, version:
   }, 201);
 }
 
-async function downloadPackage(env: Env, name: string, version: string): Promise<Response> {
+async function downloadPackage(env: Env, name: string, version: string, head = false): Promise<Response> {
   if (!isValidName(name) || !isValidVersion(version)) {
     return json({ error: "Invalid package name or version" }, 400);
   }
 
+  const columns = head ? "size_bytes" : "size_bytes, tarball_blob";
   const record = await env.DB.prepare(
-    "SELECT tarball_key FROM package_versions WHERE package_name = ? AND version = ?",
-  ).bind(name, version).first<{ tarball_key: string | null }>();
+    `SELECT ${columns} FROM package_versions WHERE package_name = ? AND version = ?`,
+  ).bind(name, version).first<{ size_bytes: number | null; tarball_blob?: number[] | null }>();
 
-  if (!record?.tarball_key) return json({ error: "Package version not found" }, 404);
-
-  const object = await env.PACKAGES.get(record.tarball_key);
-  if (!object) return json({ error: "Package file is missing from storage" }, 404);
+  if (!record) return json({ error: "Package version not found" }, 404);
+  if (!head && !record.tarball_blob) return json({ error: "Package file is missing from database storage" }, 404);
 
   const headers = new Headers(jsonHeaders);
   headers.set("content-type", "application/gzip");
   headers.set("content-disposition", `attachment; filename="${name}-${version}.tgz"`);
-  headers.set("content-length", String(object.size));
-  object.writeHttpMetadata(headers);
-  if (object.httpEtag) headers.set("etag", object.httpEtag);
+  headers.set("content-length", String(record.size_bytes ?? 0));
 
-  return new Response(object.body, { headers });
+  if (head) return new Response(null, { headers });
+  return new Response(Uint8Array.from(record.tarball_blob!), { headers });
 }
 
 export default {
@@ -286,7 +285,7 @@ export default {
           health: "GET /-/ping",
           packages: "GET /api/packages",
           package: "GET /api/packages/:name",
-          publish: "POST /api/packages/:name/:version",
+          publish: "POST /api/packages/:name/:version (1.5 MB max)",
           download: "GET /api/download/:name/:version",
           createToken: "POST /api/tokens",
         },
@@ -305,9 +304,12 @@ export default {
       const parts = pathname.slice("/api/download/".length).split("/");
       if (parts.length !== 2) return json({ error: "Invalid download path" }, 400);
       try {
-        const response = await downloadPackage(env, decodeURIComponent(parts[0]), decodeURIComponent(parts[1]));
-        if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
-        return response;
+        return await downloadPackage(
+          env,
+          decodeURIComponent(parts[0]),
+          decodeURIComponent(parts[1]),
+          request.method === "HEAD",
+        );
       } catch {
         return json({ error: "Unable to retrieve package" }, 500);
       }
