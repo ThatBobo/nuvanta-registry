@@ -138,3 +138,25 @@ h2 { margin: 10px 0 7px; font: 600 30px "Space Grotesk", sans-serif; letter-spac
   .about-strip { align-items: flex-start; flex-direction: column; gap: 15px; margin: 50px 0; padding: 24px; }
   .footer { flex-wrap: wrap; gap: 12px; padding: 20px 0; }
 }
+
+/* Package detail pages */
+.package-card-link { display: block; color: inherit; }
+.package-card-link:hover { color: inherit; }
+.detail-page { min-height: 68vh; padding: 58px 0 90px; }
+.back-link { display: inline-block; margin-bottom: 42px; color: #aab7ff; font-size: 12px; }
+.detail-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+.detail-icon { width: 48px; height: 48px; font-size: 22px; }
+.detail-page h1 { margin: 12px 0 14px; overflow-wrap: anywhere; }
+.detail-copy { max-width: 650px; color: var(--muted); font-size: 14px; line-height: 1.8; }
+.detail-panel { display: flex; gap: 70px; margin-top: 34px; padding: 24px; border: 1px solid rgba(176,194,235,.13); border-radius: 12px; background: rgba(255,255,255,.025); }
+.detail-panel > div { display: grid; gap: 8px; }
+.detail-label, .detail-note { color: #8795af; font-size: 11px; }
+.detail-panel strong { font-size: 14px; }
+.install-panel { display: block; max-width: 720px; }
+.install-panel h2 { margin-top: 12px; }
+.install-command { display: block; margin: 20px 0 12px; padding: 15px 17px; border: 1px solid rgba(176,194,235,.13); border-radius: 8px; color: #c0caff; background: rgba(0,0,0,.2); font-size: 13px; overflow-wrap: anywhere; }
+.detail-note { display: block; }
+@media (max-width: 700px) {
+  .detail-page { padding-top: 38px; }
+  .detail-panel { flex-direction: column; gap: 22px; }
+}
