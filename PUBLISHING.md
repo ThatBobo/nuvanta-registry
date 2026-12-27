@@ -35,10 +35,10 @@ Authorization: Bearer <publisher-token>
 Multipart fields:
 - `metadata`: JSON containing `name`, `version`, and `description`.
 - `tarball`: the generated `.tgz` file.
-- `readme`: optional README text.
+- `readme`: optional README text (maximum 100 KB).
 
-The current upload limit is 15 MB. A package version can only be published once. Downloads are public.
+The maximum tarball size is 1.5 MB. A package version can only be published once. Downloads are public.
 
 ## Storage
 
-Package metadata is stored in D1. Tarballs are stored in the private `nuvanta-packages` R2 bucket and are served through the registry Worker.
+Package metadata and compressed `.tgz` files are stored in Cloudflare D1. Tarballs are stored as binary BLOB data, not Base64, to avoid Base64 size overhead. D1 limits an individual row to 2,000,000 bytes, so the registry uses conservative limits below that maximum. This is a small-package prototype; larger packages will need object storage later.
