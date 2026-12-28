@@ -23,7 +23,7 @@ function Account() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
-  const [guardianApproved, setGuardianApproved] = useState(false);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
   const [tokens, setTokens] = useState<Token[]>([]);
   const [newToken, setNewToken] = useState("");
   const [tokenLabel, setTokenLabel] = useState("My publishing token");
@@ -59,7 +59,7 @@ function Account() {
       const path = mode === "register" ? "/api/auth/register" : "/api/auth/login";
       const data = await api<{ user: User }>(path, {
         method: "POST",
-        body: JSON.stringify({ username, password, ageConfirmed, guardianApproved }),
+        body: JSON.stringify({ username, password, ageConfirmed, rulesAccepted }),
       });
       setUser(data.user);
       setPassword("");
@@ -183,16 +183,16 @@ function Account() {
                 <div className="age-confirmations">
                   <label className="check-label">
                     <input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} />
-                    I confirm that I am at least 10 years old.
+                    I confirm that I am at least 13 years old.
                   </label>
                   <label className="check-label">
-                    <input type="checkbox" checked={guardianApproved} onChange={(event) => setGuardianApproved(event.target.checked)} />
-                    If I am under 13, my parent or guardian has approved my use of this service.
+                    <input type="checkbox" checked={rulesAccepted} onChange={(event) => setRulesAccepted(event.target.checked)} />
+                    I agree to follow the registry publishing and safety rules.
                   </label>
-                  <p className="detail-note">This is an age and permission declaration, not independent age or parental-consent verification. The registry must add a verified parent/guardian approval process before opening registration to younger users.</p>
+                  <p className="detail-note">Nuvanta is planned for users aged 10 and older. Self-service registration is currently limited to ages 13+; users aged 10–12 can only be supported after a verified parent/guardian approval process is added.</p>
                 </div>
               )}
-              <button className="primary-button account-submit" disabled={busy || (mode === "register" && (!ageConfirmed || !guardianApproved))}>
+              <button className="primary-button account-submit" disabled={busy || (mode === "register" && (!ageConfirmed || !rulesAccepted))}>
                 {busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"} <span>→</span>
               </button>
             </form>
