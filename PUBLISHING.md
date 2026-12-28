@@ -43,3 +43,8 @@ The maximum tarball size is 1.5 MB. A package version can only be published once
 ## Storage
 
 Package metadata and compressed `.tgz` files are stored in Cloudflare D1. Tarballs are stored as binary BLOB data, not Base64, to avoid Base64 size overhead. D1 limits an individual row to 2,000,000 bytes, so the registry uses conservative limits below that maximum. This is a small-package prototype; larger packages will need object storage later.
+
+
+## Age and younger users
+
+The planned audience minimum is 10+. Self-service account registration is currently limited to people aged 13 or older. Users aged 10–12 must not be enabled until a verified parent/guardian approval process is implemented and reviewed for the regions where the registry is offered. The age checkbox in the account form is a declaration, not age verification.
