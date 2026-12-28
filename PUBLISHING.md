@@ -1,10 +1,17 @@
 # Publishing to the Nuvanta Registry
 
-The registry accepts package tarballs created with `npm pack`. Publishing is restricted to publisher tokens.
+The registry accepts package tarballs created with `npm pack`. Developers can create an account at `/account`, generate a publisher token, and publish package versions they own. Administrator tokens remain available for registry maintenance.
 
 ## Registry endpoints
 
-- `POST /api/tokens` — create a publisher token (admin secret required).
+- `POST /api/auth/register` — create a username/password account.
+- `POST /api/auth/login` — sign in and receive a secure session cookie.
+- `POST /api/auth/logout` — end the current session.
+- `GET /api/auth/me` — get the current account.
+- `GET /api/account/tokens` — list your publisher tokens.
+- `POST /api/account/tokens` — create a publisher token (signed-in account required).
+- `DELETE /api/account/tokens/:id` — revoke one of your tokens.
+- `POST /api/tokens` — create an administrator publisher token (admin secret required).
 - `POST /api/packages/:name/:version` — publish a `.tgz` package (publisher token required).
 - `GET /api/packages` — list published packages.
 - `GET /api/packages/:name` — package metadata and versions.
@@ -13,15 +20,9 @@ The registry accepts package tarballs created with `npm pack`. Publishing is res
 
 ## Create a publisher token
 
-Set the Worker secret `REGISTRY_ADMIN_TOKEN` through the Cloudflare Dashboard. Do not put it in source control or share it publicly.
+Sign in at `/account` and create a publishing token. The token begins with `nvr_pub_`. Copy it when it is displayed: the registry stores only its SHA-256 hash and will not show the token again. You can revoke tokens from your account page.
 
-Send an authenticated JSON request to `POST /api/tokens`:
-
-```json
-{ "label": "Nuvanta release publisher" }
-```
-
-The response contains a token beginning with `nvr_pub_`. Save it securely: the registry stores only its SHA-256 hash and will not show the token again.
+For administrator-only tokens, set the Worker secret `REGISTRY_ADMIN_TOKEN` through the Cloudflare Dashboard and use the legacy `POST /api/tokens` endpoint. Never put the admin secret in source control.
 
 ## Publish a package
 
@@ -37,7 +38,7 @@ Multipart fields:
 - `tarball`: the generated `.tgz` file.
 - `readme`: optional README text (maximum 100 KB).
 
-The maximum tarball size is 1.5 MB. A package version can only be published once. Downloads are public.
+The maximum tarball size is 1.5 MB. A package version can only be published once. A user-created token can publish only new package names or versions belonging to that account. Existing unowned registry entries are reserved for administrator maintenance. Downloads are public.
 
 ## Storage
 
