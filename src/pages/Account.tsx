@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import NavBar from "../components/NavBar";
 import Footer from "../components/Footer";
 
@@ -6,11 +7,11 @@ type User = { id: string; username: string };
 type Token = { id: string; label: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    credentials: "same-origin",
-    headers: { ...(init?.headers ?? {}), ...(init?.body instanceof FormData ? {} : { "content-type": "application/json" }) },
-  });
+  const headers = new Headers(init?.headers);
+  if (!(init?.body instanceof FormData) && !headers.has("content-type")) {
+    headers.set("content-type", "application/json");
+  }
+  const response = await fetch(path, { ...init, credentials: "same-origin", headers });
   const data = await response.json() as T & { error?: string };
   if (!response.ok) throw new Error(data.error ?? "The request could not be completed");
   return data;
