@@ -1,3 +1,5 @@
+import { createAccountToken, currentUser, listAccountTokens, login, logout, register, revokeAccountToken } from "./auth";
+
 export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
@@ -26,6 +28,7 @@ interface VersionRecord {
 interface TokenRecord {
   id: string;
   revoked_at: string | null;
+  user_id: string | null;
 }
 
 const MAX_TARBALL_SIZE = 1_500_000;
@@ -87,21 +90,21 @@ async function safeEqual(a: string, b: string): Promise<boolean> {
   return difference === 0;
 }
 
-async function authenticatePublisher(request: Request, env: Env): Promise<boolean> {
+async function authenticatePublisher(request: Request, env: Env): Promise<TokenRecord | null> {
   const header = request.headers.get("authorization") ?? "";
-  if (!header.startsWith("Bearer ")) return false;
+  if (!header.startsWith("Bearer ")) return null;
   const tokenHash = await sha256(header.slice(7));
   const token = await env.DB.prepare(
-    "SELECT id, revoked_at FROM registry_tokens WHERE token_hash = ?",
+    "SELECT id, revoked_at, user_id FROM registry_tokens WHERE token_hash = ?",
   ).bind(tokenHash).first<TokenRecord>();
 
-  if (!token || token.revoked_at) return false;
+  if (!token || token.revoked_at) return null;
 
   await env.DB.prepare(
     "UPDATE registry_tokens SET last_used_at = CURRENT_TIMESTAMP WHERE id = ?",
   ).bind(token.id).run();
 
-  return true;
+  return token;
 }
 
 async function createPublisherToken(request: Request, env: Env): Promise<Response> {
@@ -134,7 +137,8 @@ async function createPublisherToken(request: Request, env: Env): Promise<Respons
 }
 
 async function publishPackage(request: Request, env: Env, name: string, version: string): Promise<Response> {
-  if (!(await authenticatePublisher(request, env))) {
+  const publisher = await authenticatePublisher(request, env);
+  if (!publisher) {
     return json({ error: "A valid publisher token is required" }, 401);
   }
 
@@ -201,8 +205,12 @@ async function publishPackage(request: Request, env: Env, name: string, version:
   const integrity = `sha512-${btoa(digestBinary)}`;
   try {
     const pkg = await env.DB.prepare(
-      "SELECT latest_version FROM packages WHERE name = ?",
-    ).bind(name).first<{ latest_version: string }>();
+      "SELECT latest_version, owner_user_id FROM packages WHERE name = ?",
+    ).bind(name).first<{ latest_version: string; owner_user_id: string | null }>();
+
+    if (pkg && publisher.user_id && pkg.owner_user_id !== publisher.user_id) {
+      return json({ error: "This package name is already owned by another publisher or reserved by the registry" }, 403);
+    }
 
     const latest = !pkg || compareVersions(version, pkg.latest_version) > 0
       ? version
@@ -210,8 +218,8 @@ async function publishPackage(request: Request, env: Env, name: string, version:
 
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO packages (name, description, latest_version) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET description = excluded.description, latest_version = excluded.latest_version, updated_at = CURRENT_TIMESTAMP",
-      ).bind(name, metadata.description.trim().slice(0, 500), latest),
+        "INSERT INTO packages (name, description, latest_version, owner_user_id) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET description = excluded.description, latest_version = excluded.latest_version, updated_at = CURRENT_TIMESTAMP",
+      ).bind(name, metadata.description.trim().slice(0, 500), latest, publisher.user_id),
       env.DB.prepare(
         "INSERT INTO package_versions (package_name, version, readme, tarball_key, integrity, size_bytes, tarball_blob) VALUES (?, ?, ?, NULL, ?, ?, ?)",
       ).bind(name, version, readme, integrity, tarball.size, tarballBytes),
@@ -290,6 +298,39 @@ export default {
           createToken: "POST /api/tokens",
         },
       });
+    }
+
+    if (pathname === "/api/auth/register") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      return register(request, env);
+    }
+
+    if (pathname === "/api/auth/login") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      return login(request, env);
+    }
+
+    if (pathname === "/api/auth/logout") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      return logout(request, env);
+    }
+
+    if (pathname === "/api/auth/me") {
+      if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+      return currentUser(request, env);
+    }
+
+    if (pathname === "/api/account/tokens") {
+      if (request.method === "GET") return listAccountTokens(request, env);
+      if (request.method === "POST") return createAccountToken(request, env);
+      return json({ error: "Method not allowed" }, 405);
+    }
+
+    if (pathname.startsWith("/api/account/tokens/")) {
+      if (request.method !== "DELETE") return json({ error: "Method not allowed" }, 405);
+      const tokenId = pathname.slice("/api/account/tokens/".length);
+      if (!/^[0-9a-f-]{36}$/i.test(tokenId)) return json({ error: "Invalid token ID" }, 400);
+      return revokeAccountToken(request, env, tokenId);
     }
 
     if (pathname === "/api/tokens") {
