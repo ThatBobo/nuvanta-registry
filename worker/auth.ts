@@ -96,7 +96,7 @@ async function startSession(user: AuthUser, env: AuthEnv): Promise<Response> {
 
 export async function register(request: Request, env: AuthEnv): Promise<Response> {
   if (!sameOrigin(request)) return authJson({ error: "Request origin was rejected" }, 403);
-  let body: { username?: unknown; password?: unknown; ageConfirmed?: unknown; guardianApproved?: unknown };
+  let body: { username?: unknown; password?: unknown; ageConfirmed?: unknown; rulesAccepted?: unknown };
   try {
     body = await request.json() as typeof body;
   } catch {
@@ -111,8 +111,8 @@ export async function register(request: Request, env: AuthEnv): Promise<Response
   if (password.length < 12 || password.length > 128) {
     return authJson({ error: "Password must be between 12 and 128 characters" }, 400);
   }
-  if (body.ageConfirmed !== true || body.guardianApproved !== true) {
-    return authJson({ error: "Confirm the minimum age and parent/guardian permission statement to continue" }, 400);
+  if (body.ageConfirmed !== true || body.rulesAccepted !== true) {
+    return authJson({ error: "Confirm the minimum age and registry rules to continue" }, 400);
   }
 
   const id = crypto.randomUUID();
@@ -120,7 +120,7 @@ export async function register(request: Request, env: AuthEnv): Promise<Response
   const passwordHash = await passwordDigest(password, salt);
   try {
     await env.DB.prepare(
-      "INSERT INTO registry_users (id, username, password_hash, password_salt, age_confirmed_at, guardian_approval_attested_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+      "INSERT INTO registry_users (id, username, password_hash, password_salt, age_confirmed_at, account_rules_accepted_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
     ).bind(id, username, passwordHash, hex(salt)).run();
   } catch {
     return authJson({ error: "That username is already in use" }, 409);
