@@ -160,3 +160,48 @@ h2 { margin: 10px 0 7px; font: 600 30px "Space Grotesk", sans-serif; letter-spac
   .detail-page { padding-top: 38px; }
   .detail-panel { flex-direction: column; gap: 22px; }
 }
+
+
+/* Account and publishing */
+.account-page { min-height: 70vh; max-width: 850px; padding: 62px 0 90px; }
+.account-title { margin: 18px 0 12px; font-size: clamp(42px, 6vw, 64px); }
+.account-panel { margin-top: 28px; padding: 28px; border: 1px solid rgba(176,194,235,.14); border-radius: 13px; background: rgba(255,255,255,.025); }
+.account-panel h2 { margin: 12px 0 8px; }
+.account-tabs { display: flex; gap: 8px; padding-bottom: 18px; border-bottom: 1px solid rgba(176,194,235,.1); }
+.account-tabs button, .quiet-button { border: 1px solid rgba(176,194,235,.17); border-radius: 7px; padding: 9px 13px; color: #aebbd3; background: rgba(255,255,255,.025); cursor: pointer; font-size: 12px; }
+.account-tabs button.selected { color: #111a32; background: #aab7ff; border-color: #aab7ff; font-weight: 700; }
+.account-form, .token-form { display: grid; gap: 17px; margin-top: 22px; }
+.account-form label, .token-form label { display: grid; gap: 8px; color: #c2cce0; font-size: 12px; font-weight: 600; }
+.account-form input:not([type="checkbox"]), .token-form input, .account-form textarea { width: 100%; padding: 12px 13px; border: 1px solid rgba(176,194,235,.17); border-radius: 8px; outline: none; color: #edf2ff; background: rgba(0,0,0,.18); font: inherit; font-size: 13px; }
+.account-form input:focus, .token-form input:focus, .account-form textarea:focus { border-color: rgba(170,183,255,.7); }
+.account-form input[type="file"] { padding: 10px; }
+.account-form textarea { resize: vertical; line-height: 1.6; }
+.age-confirmations { display: grid; gap: 13px; padding: 15px; border-radius: 8px; background: rgba(255,255,255,.025); }
+.account-form .check-label { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; line-height: 1.6; }
+.check-label input { margin-top: 3px; accent-color: #aab7ff; }
+.account-submit { justify-content: center; border: 0; cursor: pointer; }
+.account-submit:disabled, .token-form button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.account-message { margin: 22px 0 0; padding: 12px 14px; border: 1px solid rgba(170,183,255,.24); border-radius: 8px; color: #c4ceff; background: rgba(139,156,255,.07); font-size: 13px; line-height: 1.6; }
+.account-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 28px; }
+.account-user { color: #c3ceff; font-weight: 700; }
+.token-form { grid-template-columns: 1fr auto; align-items: end; }
+.token-reveal { display: grid; gap: 10px; margin-top: 20px; padding: 15px; border: 1px solid rgba(139,156,255,.25); border-radius: 8px; background: rgba(139,156,255,.06); }
+.token-reveal strong { font-size: 12px; }
+.token-reveal code { display: block; overflow-wrap: anywhere; color: #c4ceff; font-size: 12px; }
+.token-reveal .quiet-button { justify-self: start; }
+.token-list { margin-top: 25px; }
+.token-list h3 { margin-bottom: 12px; font: 600 15px "Space Grotesk", sans-serif; }
+.token-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 13px 0; border-top: 1px solid rgba(176,194,235,.1); }
+.token-row span { display: grid; gap: 5px; }
+.token-row strong { font-size: 12px; }
+.token-row small { color: #8795af; font-size: 10px; }
+.danger-button { color: #ffb5b5; }
+.publish-panel { margin-top: 24px; }
+.publish-fields { display: grid; grid-template-columns: 1fr 180px; gap: 15px; }
+.detail-note { line-height: 1.6; }
+@media (max-width: 700px) {
+  .account-page { padding-top: 38px; }
+  .account-panel { padding: 20px; }
+  .token-form, .publish-fields { grid-template-columns: 1fr; }
+  .token-form .primary-button { justify-self: start; }
+}
