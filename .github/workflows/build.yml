@@ -40,6 +40,8 @@ jobs:
         run: npm ci
       - name: Build registry frontend
         run: npm run build
+      - name: Bundle registry Worker
+        run: npx --yes esbuild@0.25.12 worker/index.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/worker.js
       - name: Save built frontend assets to GitHub
         if: github.event_name == 'push'
         env:
