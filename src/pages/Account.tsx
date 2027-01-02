@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import NavBar from "../components/NavBar";
 import Footer from "../components/Footer";
 
-type User = { id: string; username: string };
+type User = { id: string; username: string; email: string; email_verified_at: string };
 type Token = { id: string; label: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -21,6 +21,11 @@ function Account() {
   const [user, setUser] = useState<User | null>(null);
   const [mode, setMode] = useState<"login" | "register">("register");
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [resetToken, setResetToken] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [verificationPending, setVerificationPending] = useState(false);
   const [password, setPassword] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [rulesAccepted, setRulesAccepted] = useState(false);
@@ -41,13 +46,17 @@ function Account() {
   }
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const verify = params.get("verify");
+    const reset = params.get("reset");
+    if (reset) { setResetToken(reset); setMessage("Choose a new password for your account."); }
+    if (verify) {
+      api<{ message: string }>("/api/auth/verify-email", { method: "POST", body: JSON.stringify({ token: verify }) })
+        .then((result) => { setMessage(result.message); setMode("login"); window.history.replaceState({}, "", "/account"); })
+        .catch((error) => { setMessage(error instanceof Error ? error.message : "Email verification failed."); window.history.replaceState({}, "", "/account"); });
+    }
     api<{ user: User | null }>("/api/auth/me")
-      .then(async (data) => {
-        setUser(data.user);
-        if (data.user) {
-          try { await loadTokens(); } catch { /* The account screen will show the API error when needed. */ }
-        }
-      })
+      .then(async (data) => { setUser(data.user); if (data.user) { try { await loadTokens(); } catch { /* Shown by token actions. */ } } })
       .catch(() => setMessage("The registry account service is currently unavailable."));
   }, []);
 
@@ -57,19 +66,39 @@ function Account() {
     setMessage("");
     try {
       const path = mode === "register" ? "/api/auth/register" : "/api/auth/login";
-      const data = await api<{ user: User }>(path, {
+      const data = await api<{ user?: User; verificationRequired?: boolean; message?: string }>(path, {
         method: "POST",
-        body: JSON.stringify({ username, password, ageConfirmed, rulesAccepted }),
+        body: JSON.stringify({ username, email, password, ageConfirmed, rulesAccepted }),
       });
-      setUser(data.user);
       setPassword("");
-      setMessage(mode === "register" ? "Your account has been created." : "You are signed in.");
-      await loadTokens();
+      if (mode === "register" && data.verificationRequired) { setVerificationPending(true); setMode("login"); setMessage(data.message ?? "Check your inbox for a verification link."); }
+      else if (data.user) { setUser(data.user); setMessage("You are signed in."); await loadTokens(); }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Sign-in failed.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function requestRecovery(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true);
+    try { const result = await api<{message:string}>("/api/auth/forgot-password",{method:"POST",body:JSON.stringify({email})}); setMessage(result.message); }
+    catch(error) { setMessage(error instanceof Error ? error.message : "Could not request a reset."); }
+    finally { setBusy(false); }
+  }
+  async function resendVerification() {
+    setBusy(true);
+    try { const result = await api<{message:string}>("/api/auth/resend-verification",{method:"POST",body:JSON.stringify({email})}); setMessage(result.message); }
+    catch(error) { setMessage(error instanceof Error ? error.message : "Could not resend verification."); }
+    finally { setBusy(false); }
+  }
+  async function submitPasswordReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true);
+    try {
+      const result = await api<{message:string}>("/api/auth/reset-password",{method:"POST",body:JSON.stringify({token:resetToken,password:resetPassword})});
+      setMessage(result.message); setResetToken(""); setResetPassword(""); window.history.replaceState({}, "", "/account"); setMode("login");
+    } catch(error) { setMessage(error instanceof Error ? error.message : "Could not reset password."); }
+    finally { setBusy(false); }
   }
 
   async function signOut() {
@@ -166,16 +195,36 @@ function Account() {
         </p>
         {message && <p className="account-message" role="status">{message}</p>}
 
-        {!user ? (
+        {!user && resetToken ? (
           <section className="account-panel">
+            <span className="section-kicker">ACCOUNT RECOVERY</span><h2>Choose a new password</h2>
+            <form className="account-form" onSubmit={submitPasswordReset}>
+              <label>New password<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} /></label>
+              <button className="primary-button account-submit" disabled={busy}>Update password <span>→</span></button>
+            </form>
+          </section>
+        ) : !user ? (
+          <section className="account-panel">
+            {recoveryMode ? (
+              <>
+                <span className="section-kicker">ACCOUNT RECOVERY</span><h2>Reset your password</h2>
+                <form className="account-form" onSubmit={requestRecovery}>
+                  <label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
+                  <button className="primary-button account-submit" disabled={busy}>Send reset link <span>→</span></button>
+                  <button className="quiet-button" type="button" onClick={() => setRecoveryMode(false)}>Back to sign in</button>
+                </form>
+              </>
+            ) : (
+            <>
             <div className="account-tabs">
               <button className={mode === "register" ? "selected" : ""} type="button" onClick={() => setMode("register")}>Create account</button>
               <button className={mode === "login" ? "selected" : ""} type="button" onClick={() => setMode("login")}>Sign in</button>
             </div>
             <form className="account-form" onSubmit={submitAuth}>
-              <label>Username
-                <input autoComplete="username" minLength={3} maxLength={24} required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="your-username" />
+              <label>Username or email
+                <input autoComplete="username" minLength={3} maxLength={254} required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="your-username or you@example.com" />
               </label>
+              {mode === "register" && <label>Email address<input type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>}
               <label>Password
                 <input autoComplete={mode === "register" ? "new-password" : "current-password"} type="password" minLength={mode === "register" ? 12 : 1} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "register" ? "At least 12 characters" : "Your password"} />
               </label>
@@ -195,7 +244,15 @@ function Account() {
               <button className="primary-button account-submit" disabled={busy || (mode === "register" && (!ageConfirmed || !rulesAccepted))}>
                 {busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"} <span>→</span>
               </button>
+              {mode === "login" && (
+                <div className="account-recovery-links">
+                  <button className="quiet-button" type="button" onClick={() => setRecoveryMode(true)}>Forgot password?</button>
+                  {verificationPending && <button className="quiet-button" type="button" onClick={resendVerification} disabled={busy}>Resend verification email</button>}
+                </div>
+              )}
             </form>
+            </>
+            )}
           </section>
         ) : (
           <>
