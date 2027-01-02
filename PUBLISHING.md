@@ -48,3 +48,12 @@ Package metadata and compressed `.tgz` files are stored in Cloudflare D1. Tarbal
 ## Age and younger users
 
 The planned audience minimum is 10+. Self-service account registration is currently limited to people aged 13 or older. Users aged 10–12 must not be enabled until a verified parent/guardian approval process is implemented and reviewed for the regions where the registry is offered. The age checkbox in the account form is a declaration, not age verification.
+
+
+## Email verification and password recovery
+
+New accounts require an email address. Registration sends a verification link that expires after 24 hours; unverified accounts cannot sign in or publish. The account page supports resending the verification link. Password reset links expire after 30 minutes, are single-use, and revoke existing sessions after the password changes.
+
+The Worker uses a Cloudflare Email Service `send_email` binding named `EMAIL` and a plain-text Worker variable named `EMAIL_FROM`. The sender must be an address on a domain onboarded to Cloudflare Email Service. Configure the sender domain and binding before enabling public registration. On the Workers Free plan, outbound email is limited to verified destination addresses; production delivery to arbitrary account addresses requires the applicable paid plan. See [Cloudflare Email Service setup](https://developers.cloudflare.com/email-service/get-started/send-emails/) and [send bindings](https://developers.cloudflare.com/email-service/configuration/send-bindings/).
+
+The current Cloudflare account has no DNS zones or onboarded sending domain, so outbound verification and recovery email cannot be delivered yet. The Worker returns a clear service-unavailable response rather than creating an unverified account when email sending is not configured.
