@@ -1,9 +1,11 @@
-import { createAccountToken, currentUser, listAccountTokens, login, logout, register, revokeAccountToken } from "./auth";
+import { createAccountToken, currentUser, listAccountTokens, login, logout, register, resendVerification, requestPasswordReset, resetPassword, revokeAccountToken, verifyEmail } from "./auth";
 
 export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
   REGISTRY_ADMIN_TOKEN: string;
+  EMAIL: { send(message: { from: string; to: string; subject: string; text: string; html: string }): Promise<{ messageId: string }> };
+  EMAIL_FROM: string;
 }
 
 interface PackageRecord {
@@ -308,6 +310,26 @@ export default {
     if (pathname === "/api/auth/login") {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
       return login(request, env);
+    }
+
+    if (pathname === "/api/auth/verify-email") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      return verifyEmail(request, env);
+    }
+
+    if (pathname === "/api/auth/resend-verification") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      return resendVerification(request, env);
+    }
+
+    if (pathname === "/api/auth/forgot-password") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      return requestPasswordReset(request, env);
+    }
+
+    if (pathname === "/api/auth/reset-password") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      return resetPassword(request, env);
     }
 
     if (pathname === "/api/auth/logout") {
